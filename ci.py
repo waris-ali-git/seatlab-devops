@@ -86,7 +86,9 @@ def endpoint(s,port,nodeport):
 
 def monitor():
     cfg=[p for p in Path("monitor").iterdir() if p.is_file() and p.name not in ("access.yaml","monitoring.yaml")]
-    run(*k,"create","configmap","monitoring",*["--from-file="+str(p) for p in cfg])
+    config={"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"monitoring"},
+            "data":{p.name:p.read_text(encoding="utf-8") for p in cfg}}
+    run(*k,"create","-f","-",stdin=json.dumps(config))
     apply("monitor/access")
     apply("monitor/monitoring")
     for s in ["observer","prometheus","grafana"]: ready(s)
