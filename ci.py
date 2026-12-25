@@ -42,6 +42,7 @@ def wait(url):
     raise TimeoutError(url)
 def apply(path):
     text=Path(path+".yaml").read_text()
+    text=text.replace("/data/seatlab-pg","/data/seatlab-pg-"+tag)
     for s in services:
         text=text.replace("seatlab/"+s+":v1",remote(s) if hub else image(s))
     run(*k,"apply","-f","-",stdin=text)
