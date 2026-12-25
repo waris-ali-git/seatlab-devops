@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: seatlab-pg}
+spec:
+  capacity: {storage: 256Mi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: seatlab-static
+  claimRef: {name: pg, namespace: seatlab}
+  hostPath: {path: /data/seatlab-pg, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: pg, namespace: seatlab}
+spec:
+  storageClassName: seatlab-static
+  volumeName: seatlab-pg
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 256Mi}}

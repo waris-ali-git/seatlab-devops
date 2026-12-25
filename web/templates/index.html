@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>SeatLab | Workshop registration</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#18322e;font:16px/1.4 Arial,sans-serif}
+header{background:#103d35;color:white}nav,main{max-width:1110px;margin:auto;padding:0 24px}
+nav,section,.meta,.action{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{height:66px}b{letter-spacing:-1px;font-size:25px}nav span{font-size:14px;color:#cef5de}
+section{margin:34px 0 18px;align-items:end}h1{font-size:39px;letter-spacing:-1.6px;line-height:1.15;margin:5px 0}
+small,label,.tag{font-size:13px;font-weight:bold;color:#356758}
+label{display:block}input{display:block;margin-top:4px;border:1px solid #a2b8b1;border-radius:7px;padding:11px 13px;font:16px Arial;width:240px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+article{background:white;border:1px solid #d6e0da;border-radius:12px;padding:20px}
+.tag{padding:4px 9px;background:#e5f3eb;border-radius:6px}
+.meta,.action{color:#526863;font-size:14px}h2{font-size:21px;letter-spacing:-.5px;margin:23px 0 5px}
+.action{border-top:1px solid #e1e7e3;margin-top:21px;padding-top:14px}
+button{background:#106a52;font:bold 14px Arial;border:0;border-radius:7px;padding:11px 16px;color:white;cursor:pointer}
+button:hover{background:#184b40}button:disabled{background:#899096}
+#status{padding:11px 15px;margin-bottom:17px;background:#e5ece9;border-radius:6px}
+#status.ok{background:#c8f2d7}#status.bad{background:#ffead9;color:#883613}
+footer{font-size:13px;padding:22px 0;color:#5b7269}
+@media(max-width:850px){ #grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:590px){ #grid{grid-template-columns:1fr}section{display:block}label{margin-top:16px}}
+</style></head>
+<body><header><nav><b>SeatLab</b><span>Campus workshops &nbsp; / &nbsp; {{version}}</span></nav></header>
+<main><section><div><small>COMPUTER SCIENCE &nbsp; / &nbsp; DEVOPS SERIES</small><h1>Reserve a workshop seat</h1></div>
+<label>Attendee code<input id="attendee" maxlength="24" placeholder="Enter your code" autocomplete="off"></label></section>
+<div role="status" id="status">Loading workshops…</div><div id="grid"></div>
+<footer>Each workshop has 12 seats. Use the same attendee code for all your bookings.</footer></main>
+<script>
+const byId=id=>document.getElementById(id);
+function note(message,state=''){byId('status').textContent=message;byId('status').className=state}
+async function load(initial){
+ const response=await fetch('/api/sessions');
+ if(!response.ok)throw new Error('Could not load availability.');
+ const rows=await response.json();
+ byId('grid').replaceChildren();
+ for(const item of rows){
+  const card=document.createElement('article');
+  card.id='session-'+item.id;
+  card.innerHTML='<div class="meta"><span class="tag"></span><span class="room"></span></div><h2></h2><div class="when"></div><div class="action"><span class="left"></span><button>Reserve</button></div>';
+  const el=s=>card.querySelector(s);
+  el('.tag').textContent=item.topic;el('.room').textContent=item.room;
+  el('h2').textContent=item.title;el('.when').textContent=item.day+' at '+item.time;
+  el('.left').textContent=item.left+' of '+item.capacity+' left';
+  el('button').disabled=!item.left;
+  el('button').onclick=()=>book(item.id,el('button'));
+  byId('grid').append(card);
+ }
+ if(initial)note('Choose from '+rows.length+' workshops. Enter your attendee code and select Reserve.');
+}
+async function book(id,button){
+ button.disabled=true;note('Checking availability…');
+ try{
+ const r=await fetch('/api/reserve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,attendee:byId('attendee').value.trim()})});
+ const result=await r.json();await load(false);note(result.message,r.ok?'ok':'bad');
+ }catch(e){note('Refresh to check the reservation status.','bad');button.disabled=false}
+}
+load(true).catch(e=>note(e.message,'bad'));
+</script></body></html>

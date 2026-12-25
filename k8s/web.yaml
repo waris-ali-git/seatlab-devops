@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: seatlab}
+spec:
+  selector: {app: web}
+  type: NodePort
+  ports: [{port: 8080, targetPort: 8080, nodePort: 30080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: seatlab}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web}}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: web, tier: application}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 12
+      containers:
+      - name: web
+        image: seatlab/web:v1
+        imagePullPolicy: IfNotPresent
+        ports: [{containerPort: 8080}]
+        resources:
+          requests: {cpu: 50m, memory: 32Mi}
+          limits: {cpu: 150m, memory: 128Mi}
+        env: [{name: RELEASE, value: v1}]
+        readinessProbe:
+          httpGet: {path: /ready, port: 8080}
+          periodSeconds: 5
+          timeoutSeconds: 4
+        livenessProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 15
+          timeoutSeconds: 4
+        lifecycle:
+          preStop: {exec: {command: [sleep, "4"]}}

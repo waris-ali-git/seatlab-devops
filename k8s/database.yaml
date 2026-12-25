@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Service
+metadata: {name: database, namespace: seatlab}
+spec:
+  selector: {app: database}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: database, namespace: seatlab}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: database}}
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels: {app: database, tier: storage}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 12
+      containers:
+      - name: database
+        image: postgres:16-alpine
+        imagePullPolicy: IfNotPresent
+        ports: [{containerPort: 5432}]
+        resources:
+          requests: {cpu: 40m, memory: 64Mi}
+          limits: {cpu: 650m, memory: 256Mi}
+        env:
+        - {name: POSTGRES_USER, value: seat}
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: db, key: password}}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pg}
+        readinessProbe:
+          exec: {command: [pg_isready, -U, seat]}
+          periodSeconds: 3
+        volumeMounts:
+        - {name: pg, mountPath: /var/lib/postgresql/data}
+      volumes:
+      - name: pg
+        persistentVolumeClaim: {claimName: pg}

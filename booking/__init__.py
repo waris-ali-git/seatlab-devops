@@ -1,0 +1,1 @@
+"""SeatLab booking service."""

@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+scrape_configs:
+- job_name: cluster
+  static_configs:
+  - targets: ['observer:8081']
+- job_name: workshops
+  kubernetes_sd_configs:
+  - role: pod
+    namespaces: {names: [seatlab]}
+  relabel_configs:
+  - source_labels: [__meta_kubernetes_pod_label_tier]
+    regex: application
+    action: keep
+  - source_labels: [__meta_kubernetes_pod_ready]
+    regex: "true"
+    action: keep
+  - source_labels: [__meta_kubernetes_pod_name]
+    target_label: pod

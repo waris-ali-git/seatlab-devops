@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: Service
+metadata: {name: observer, namespace: seatlab}
+spec:
+  selector: {app: observer}
+  ports: [{port: 8081, targetPort: 8081}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: observer, namespace: seatlab}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: observer}}
+  template:
+    metadata: {labels: {app: observer}}
+    spec:
+      serviceAccountName: observer
+      containers:
+      - name: observer
+        image: seatlab/catalog:v1
+        ports: [{containerPort: 8081}]
+        resources:
+          requests: {cpu: 25m, memory: 48Mi}
+          limits: {cpu: 600m, memory: 320Mi}
+        command: ["python","/observer.py"]
+        readinessProbe:
+          httpGet: {path: /metrics, port: 8081}
+          timeoutSeconds: 4
+          periodSeconds: 5
+        volumeMounts:
+        - {name: cfg, mountPath: /observer.py, subPath: observer.py}
+      volumes:
+      - name: cfg
+        configMap: {name: monitoring}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus, namespace: seatlab}
+spec:
+  selector: {app: prometheus}
+  type: NodePort
+  ports: [{port: 9090, targetPort: 9090, nodePort: 30090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus, namespace: seatlab}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: prometheus}}
+  template:
+    metadata: {labels: {app: prometheus}}
+    spec:
+      serviceAccountName: observer
+      containers:
+      - name: prometheus
+        image: prom/prometheus:v3.5.0
+        ports: [{containerPort: 9090}]
+        resources:
+          requests: {cpu: 25m, memory: 48Mi}
+          limits: {cpu: 600m, memory: 320Mi}
+        args: ["--config.file=/etc/prometheus/prometheus.yml",
+               "--storage.tsdb.path=/prometheus",
+               "--storage.tsdb.retention.time=2h"]
+        readinessProbe:
+          httpGet: {path: /-/ready, port: 9090}
+          timeoutSeconds: 4
+          periodSeconds: 5
+        volumeMounts:
+        - {name: cfg, mountPath: /etc/prometheus/prometheus.yml, subPath: prometheus.yml}
+      volumes:
+      - name: cfg
+        configMap: {name: monitoring}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana, namespace: seatlab}
+spec:
+  selector: {app: grafana}
+  type: NodePort
+  ports: [{port: 3000, targetPort: 3000, nodePort: 30300}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana, namespace: seatlab}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: grafana
+        image: grafana/grafana:12.1.1
+        ports: [{containerPort: 3000}]
+        resources:
+          requests: {cpu: 25m, memory: 48Mi}
+          limits: {cpu: 600m, memory: 320Mi}
+        env:
+        - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+        - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+        - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+        - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom: {secretKeyRef: {name: grafana, key: password}}
+        readinessProbe:
+          httpGet: {path: /api/health, port: 3000}
+          timeoutSeconds: 4
+          periodSeconds: 5
+        volumeMounts:
+        - {name: cfg, mountPath: /etc/grafana/provisioning/datasources/seat.yaml, subPath: datasource.yaml}
+        - {name: cfg, mountPath: /etc/grafana/provisioning/dashboards/seat.yaml, subPath: provider.yaml}
+        - {name: cfg, mountPath: /etc/seatlab/dashboard.json, subPath: dashboard.json}
+      volumes:
+      - name: cfg
+        configMap: {name: monitoring}

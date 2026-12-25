@@ -1,0 +1,7 @@
+**
+!common.py
+!catalog/
+!booking/
+!web/
+**/__pycache__
+**/.pytest_cache

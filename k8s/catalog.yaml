@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata: {name: catalog, namespace: seatlab}
+spec:
+  selector: {app: catalog}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: catalog, namespace: seatlab}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: catalog}}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: catalog, tier: application}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 12
+      containers:
+      - name: catalog
+        image: seatlab/catalog:v1
+        imagePullPolicy: IfNotPresent
+        ports: [{containerPort: 8080}]
+        resources:
+          requests: {cpu: 40m, memory: 32Mi}
+          limits: {cpu: 500m, memory: 128Mi}
+        readinessProbe:
+          httpGet: {path: /ready, port: 8080}
+          periodSeconds: 5
+          timeoutSeconds: 4
+        livenessProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 15
+          timeoutSeconds: 4
+        lifecycle:
+          preStop: {exec: {command: [sleep, "4"]}}

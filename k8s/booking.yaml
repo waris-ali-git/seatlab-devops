@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Service
+metadata: {name: booking, namespace: seatlab}
+spec:
+  selector: {app: booking}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: booking, namespace: seatlab}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: booking}}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: booking, tier: application}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 12
+      containers:
+      - name: booking
+        image: seatlab/booking:v1
+        imagePullPolicy: IfNotPresent
+        ports: [{containerPort: 8080}]
+        resources:
+          requests: {cpu: 40m, memory: 32Mi}
+          limits: {cpu: 500m, memory: 128Mi}
+        env:
+        - {name: PGHOST, value: database}
+        - {name: PGUSER, value: seat}
+        - name: PGPASSWORD
+          valueFrom: {secretKeyRef: {name: db, key: password}}
+        readinessProbe:
+          httpGet: {path: /ready, port: 8080}
+          periodSeconds: 5
+          timeoutSeconds: 4
+        livenessProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 15
+          timeoutSeconds: 4
+        lifecycle:
+          preStop: {exec: {command: [sleep, "4"]}}
