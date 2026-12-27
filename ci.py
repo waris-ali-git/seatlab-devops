@@ -56,7 +56,7 @@ def deploy():
                    stdin=p.stdout,check=True,stdout=sp.DEVNULL)
             if p.wait(): raise RuntimeError("Image export failed")
     else:
-        run("minikube","start","-p",project,"--driver=docker","--cpus=3","--memory=4096")
+        run("minikube","start","-p",project,"--driver=docker","--cpus=2","--memory=3584mb","--keep-context")
         Path(".profile-created").write_text(project)
         run("minikube","-p",project,"addons","enable","metrics-server")
         if not hub:
@@ -77,12 +77,19 @@ def deploy():
 
 @contextmanager
 def endpoint(s,port,nodeport):
-    if local:
-        yield "http://127.0.0.1:"+str(nodeport)
-        return
-    p=sp.Popen(k+["port-forward","svc/"+s,str(nodeport)+":"+str(port)])
-    try: yield "http://127.0.0.1:"+str(nodeport)
-    finally: p.terminate(); p.wait()
+    ip=sp.check_output(
+        ["minikube","-p",project,"ip"],
+        text=True
+    ).strip()
+
+    ports={
+        "web":30080,
+        "prometheus":30090,
+        "grafana":30300
+    }
+
+    print("Minikube IP:",ip,flush=True)
+    yield f"http://{ip}:{ports[s]}"
 
 def monitor():
     cfg=[p for p in Path("monitor").iterdir() if p.is_file() and p.name not in ("access.yaml","monitoring.yaml")]
@@ -140,6 +147,32 @@ elif action=="functional":
         run(*compose,"up","-d","--no-build")
         os.environ["WEB_URL"]="http://127.0.0.1:18780"
         wait(os.environ["WEB_URL"]+"/ready")
+        for _ in range(60):
+            try:
+                r=requests.get(
+                    "http://127.0.0.1:4444/status",
+                    timeout=3
+                )
+                if r.json()["value"]["ready"]:
+                    break
+            except Exception:
+                pass
+            time.sleep(2)
+        else:
+            raise RuntimeError("Selenium not ready")
+        for _ in range(60):
+            try:
+                r=requests.get(
+                    "http://127.0.0.1:4444/status",
+                    timeout=3
+                )
+                if r.json()["value"]["ready"]:
+                    break
+            except Exception:
+                pass
+            time.sleep(2)
+        else:
+            raise RuntimeError("Selenium not ready")
         pytest("functional")
         run(sys.executable,"tests/race.py")
     finally: run(*compose,"down","-v")

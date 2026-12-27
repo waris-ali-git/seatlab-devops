@@ -7,7 +7,7 @@ from selenium.webdriver.chrome.service import Service
 
 out=Path("artifacts")
 out.mkdir(exist_ok=True)
-base=os.getenv("WEB_URL","http://127.0.0.1:18780")
+base="http://web:8080"
 
 @pytest.fixture(scope="module")
 def browser():
@@ -17,7 +17,7 @@ def browser():
         options.add_argument(x)
     if os.getenv("CHROME_BIN"):
         options.binary_location=os.environ["CHROME_BIN"]
-    driver=webdriver.Chrome(service=Service(os.getenv("CHROMEDRIVER")),options=options)
+    driver=webdriver.Remote(command_executor="http://127.0.0.1:4444",options=options)
     yield driver
     driver.quit()
 

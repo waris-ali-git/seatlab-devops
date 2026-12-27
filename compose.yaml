@@ -30,5 +30,11 @@ services:
     environment:
       RELEASE: ${TAG:-v1}
     ports: ["127.0.0.1:18780:8080"]
+  browser:
+    image: selenium/standalone-chromium:latest
+    shm_size: 2gb
+    ports:
+      - "127.0.0.1:4444:4444"
+
 volumes:
   seatdata: {}
