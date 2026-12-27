@@ -7,7 +7,7 @@ def stepCI(String action) {
 }
 
 pipeline {
-    agent any
+    agent { label 'built-in' }
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
@@ -28,8 +28,34 @@ pipeline {
             }
         }
         stage('Build') {
-            steps { stepCI 'build' }
+    steps {
+        stash name: 'source',
+              includes: 'catalog/**,booking/**,web/**,common.py'
+
+        script {
+            node('seatlab-builder') {
+                deleteDir()
+                unstash 'source'
+
+                sh '''
+                    set -eu
+
+                    python3 -m venv .venv
+
+                    .venv/bin/python -m pip install \
+                      -r catalog/requirements.txt \
+                      -r booking/requirements.txt \
+                      -r web/requirements.txt
+
+                    .venv/bin/python -m compileall \
+                      catalog booking web common.py
+                '''
+            }
+
+            stepCI 'build'
         }
+    }
+}
         stage('Unit tests') {
             steps { stepCI 'unit' }
             post { always { junit 'artifacts/unit.xml' } }
