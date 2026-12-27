@@ -72,11 +72,23 @@ def deploy():
     for s in ["database",*services]:
         apply("k8s/"+s)
         ready(s)
+            run(*k, "create", "deployment", "gateway",
+        "--image=alpine/socat:latest",
+        "--", "socat",
+        "TCP-LISTEN:8080,fork,reuseaddr",
+        "TCP:web:8080")
+
+    run(*k, "expose", "deployment", "gateway",
+        "--port=8080", "--target-port=8080")
+
+    ready("gateway")
     run(*k,"get","deploy,svc,pvc,pods")
     if os.getenv("RUN_LOAD")!="yes": apply("k8s/hpa")
 
 @contextmanager
 def endpoint(s,port,nodeport):
+        if s == "web" and not local:
+        s = "gateway"
     if local:
         yield "http://127.0.0.1:"+str(nodeport)
         return

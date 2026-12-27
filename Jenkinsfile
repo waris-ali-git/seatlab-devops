@@ -8,10 +8,17 @@ def stepCI(String action) {
 
 pipeline {
     agent { label 'built-in' }
+    environment {
+    HUB_USER = 'warisali001'
+    RUN_LOAD = 'yes'
+    SEAT_VERIFY = '600'
+    PYTHONUTF8 = '1'
+    PATH = "C:\\Program Files\\Kubernetes\\Minikube;C:\\Users\\Waris Ali\\AppData\\Local\\venvs\\seatlab313\\Scripts;${env.PATH}"
+}
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        timeout(time: 35, unit: 'MINUTES')
+        timeout(time: 90, unit: 'MINUTES')
     }
     triggers { githubPush() }
     stages {
