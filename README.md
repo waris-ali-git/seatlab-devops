@@ -76,3 +76,4 @@ multi-node failover, an external database backup or production authentication.
 - monitor contains the read-only collector, Prometheus configuration and Grafana dashboard.
 - tests contains per-service unit tests, the Selenium workflows, concurrent writes,
   the workload experiment and the local monitoring screenshot checks.
+AWS EC2 automated deployment verification
